@@ -12,7 +12,7 @@ class Database:
     """
     def __init__(self, db_name="media.db"):
         """Connect to SQLite database and create tables if needed."""
-        self.conn = sqlite3.connect(db_name)
+        self.conn = sqlite3.connect(db_name, check_same_thread=False)
         self.create_tables()
 
     def create_tables(self):
@@ -209,4 +209,46 @@ class Database:
     def delete_review(self, review_id):
         """Delete a specific review."""
         self.conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+        self.conn.commit()
+
+    def get_review_by_media_and_user(self, media_id, user_id):
+        """Get a specific review by media ID and user ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT id, rating, comment FROM reviews
+            WHERE media_id = ? AND user_id = ?
+        """, (media_id, user_id))
+        return cursor.fetchone()
+
+    def media_exists(self, media_id):
+        """Check if a media item exists by ID."""
+        result = self.conn.execute(
+            "SELECT id FROM media WHERE id = ?",
+            (media_id,)
+        ).fetchone()
+        return result is not None
+
+    def user_exists(self, user_id):
+        """Check if a user exists by ID."""
+        result = self.conn.execute(
+            "SELECT id FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+        return result is not None
+
+    def review_exists(self, review_id):
+        """Check if a review exists by ID."""
+        result = self.conn.execute(
+            "SELECT id FROM reviews WHERE id = ?",
+            (review_id,)
+        ).fetchone()
+        return result is not None
+
+    def update_review(self, review_id, rating, comment):
+        """Update an existing review with new rating and comment."""
+        self.conn.execute("""
+            UPDATE reviews
+            SET rating = ?, comment = ?
+            WHERE id = ?
+        """, (rating, comment, review_id))
         self.conn.commit()

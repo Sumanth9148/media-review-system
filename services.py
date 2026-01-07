@@ -116,8 +116,8 @@ def top_rated():
         print("No rated media found")
         return
 
-    # Show top 10
-    for i, media in enumerate(top_rated_list[:10], 1):
+    # Show top 5
+    for i, media in enumerate(top_rated_list[:5], 1):
         print(f"{i}. {media[0]} - Rating: {media[1]:.2f}")
 
 def get_recommendations(user_id):
@@ -228,3 +228,69 @@ def delete_review(review_id):
     notifier.notify(f"Review {review_id} deleted")
 
     print(f"Review {review_id} deleted successfully")
+
+def update_user_review(media_id, user_id, new_rating, new_comment):
+    """
+    Update a user's existing review for a specific media.
+    If no review exists, creates a new one.
+    """
+    try:
+        media_id = int(media_id)
+        user_id = int(user_id)
+        new_rating = int(new_rating)
+
+        # Validate rating
+        if not (1 <= new_rating <= 5):
+            print("Error: Rating must be between 1 and 5")
+            return
+
+        # Check if media exists
+        if not db.media_exists(media_id):
+            print(f"Error: Media with ID {media_id} does not exist")
+            return
+
+        # Check if user exists
+        if not db.user_exists(user_id):
+            print(f"Error: User with ID {user_id} does not exist")
+            return
+
+        # Check if review exists
+        existing_review = db.get_review_by_media_and_user(media_id, user_id)
+
+        if existing_review:
+            # Update existing review
+            review_id = existing_review[0]
+            old_rating = existing_review[1]
+            old_comment = existing_review[2]
+
+            db.update_review(review_id, new_rating, new_comment)
+
+            print(f"Updated your review for media {media_id}:")
+            print(f"Rating: {old_rating} → {new_rating}")
+            print(f"Comment: '{old_comment}' → '{new_comment}'")
+
+            # Clear cache
+            cache.invalidate_media_cache(media_id)
+
+        else:
+            # Create new review if none exists
+            review_processor.process_review(media_id, new_rating, new_comment, user_id)
+            print(f"Created new review for media {media_id} with rating {new_rating}")
+
+    except ValueError as e:
+        print(f"Error: Invalid input - {e}")
+    except Exception as e:
+        print(f"Error updating review: {e}")
+
+def validate_media_type(media_type):
+    """Validate that media type is one of the allowed values."""
+    allowed_types = ['movie', 'webshow', 'song']
+    return media_type.lower() in allowed_types
+
+def validate_rating(rating):
+    """Validate that rating is between 1 and 5."""
+    try:
+        rating_int = int(rating)
+        return 1 <= rating_int <= 5
+    except ValueError:
+        return False
